@@ -1,5 +1,5 @@
 // ZEP 업로드용 zip 만들기: npm run zep:build
-// 결과: zep-dist/cops-and-robbers-zep.zip (main.js + 스프라이트 + 정보창 HTML, 폴더 없이 파일만)
+// 결과: zep-dist/cops-and-robbers-zep.zip (main.js + 스프라이트 + 위젯 HTML, 폴더 없이 파일만)
 import { mkdirSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { zipSync } from "fflate";
 import { MAP_ROWS } from "../shared/map";
@@ -15,6 +15,10 @@ const mainJs = src.replace(marker, JSON.stringify(MAP_ROWS, null, 2));
 const files: Record<string, Uint8Array> = {
   "main.js": new TextEncoder().encode(mainJs),
   "hud.html": readFileSync("zep/hud.html"),
+  "items.html": readFileSync("zep/items.html"),
+  "skill.html": readFileSync("zep/skill.html"),
+  "radar.html": readFileSync("zep/radar.html"),
+  "barrier.png": readFileSync("zep/barrier.png"),
   "police.png": readFileSync("client/public/sprites/police.png"),
   "thief.png": readFileSync("client/public/sprites/thief.png"),
 };

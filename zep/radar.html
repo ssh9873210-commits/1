@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #fff; }
+  #box { background: rgba(16, 20, 38, .85); border-radius: 12px; padding: 6px 8px 8px; display: inline-block; }
+  #top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; margin-bottom: 4px; gap: 8px; }
+  #note { opacity: .8; font-weight: 700; }
+  canvas { display: block; border-radius: 6px; background: #3d5a45; }
+</style>
+</head>
+<body>
+  <div id="box">
+    <div id="top"><span id="title">📜 지명수배</span><span id="note"></span></div>
+    <canvas id="c" width="200" height="140"></canvas>
+  </div>
+  <script>
+    var cv = document.getElementById("c");
+    var ctx = cv.getContext("2d");
+    var mapW = 56, mapH = 38;
+    var data = { me: null, marks: [] };
+    var bg = null;
+
+    window.addEventListener("message", function (e) {
+      var d = e.data;
+      if (!d) return;
+      if (d.type === "setup") {
+        mapW = d.w;
+        mapH = d.h;
+        cv.width = 200;
+        cv.height = Math.max(80, Math.min(200, Math.round((200 * mapH) / mapW)));
+        document.getElementById("title").textContent = d.title;
+        bg = document.createElement("canvas");
+        bg.width = cv.width;
+        bg.height = cv.height;
+        var b = bg.getContext("2d");
+        var bx = cv.width / mapW, by = cv.height / mapH;
+        (d.rows || []).forEach(function (row, y) {
+          for (var x = 0; x < row.length; x++) {
+            if (row[x] === "0") continue;
+            b.fillStyle = row[x] === "2" ? "#7a5a2a" : "#0f171d";
+            b.fillRect(Math.floor(x * bx), Math.floor(y * by), Math.ceil(bx), Math.ceil(by));
+          }
+        });
+      }
+      if (d.type === "marks") {
+        data = d;
+        document.getElementById("note").textContent = d.note || "";
+      }
+    });
+
+    function draw() {
+      var sx = cv.width / mapW, sy = cv.height / mapH;
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      if (bg) ctx.drawImage(bg, 0, 0);
+      var pulse = 3 + Math.sin(Date.now() / 180) * 1.5;
+      (data.marks || []).forEach(function (m) {
+        var px = (m.x + .5) * sx, py = (m.y + .5) * sy;
+        ctx.fillStyle = m.c;
+        ctx.globalAlpha = .35;
+        ctx.beginPath(); ctx.arc(px, py, pulse + 4, 0, 7); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.beginPath(); ctx.arc(px, py, 3.5, 0, 7); ctx.fill();
+        ctx.font = "bold 10px sans-serif";
+        ctx.fillStyle = "#fff";
+        ctx.fillText(m.n, Math.min(px + 6, cv.width - 40), Math.max(py - 4, 10));
+      });
+      if (data.me) {
+        var mx = (data.me.x + .5) * sx, my = (data.me.y + .5) * sy;
+        ctx.fillStyle = "#4d8dff";
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(mx, my, 4.5, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.lineWidth = 1;
+      }
+      requestAnimationFrame(draw);
+    }
+    draw();
+  </script>
+</body>
+</html>
