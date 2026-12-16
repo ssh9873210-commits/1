@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#1d2440" />
+    <title>경찰과 도둑</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <!-- 입장 화면 -->
+    <section id="join-screen" class="screen">
+      <form id="join-form" class="card join-card">
+        <div class="logo"><span class="badge police">경찰</span><span class="vs">과</span><span class="badge thief">도둑</span></div>
+        <p class="sub">같은 방 코드를 입력한 친구들과 함께 놀아요</p>
+        <label>닉네임
+          <input id="name-input" maxlength="10" placeholder="예: 민준" autocomplete="off" required />
+        </label>
+        <label>방 코드
+          <input id="code-input" maxlength="12" placeholder="예: 3반" autocomplete="off" required />
+        </label>
+        <button id="join-btn" type="submit" class="btn primary">입장하기</button>
+        <p id="join-error" class="error" role="alert"></p>
+        <details class="how">
+          <summary>게임 방법</summary>
+          <ul>
+            <li><b>경찰</b>은 도둑에게 닿아서 잡으면 감옥으로 보내요.</li>
+            <li><b>도둑</b>은 경찰을 피해 다니고, 감옥 위아래의 <b class="pad">노란 구출 발판</b>을 밟으면 갇힌 친구들이 모두 풀려나요.</li>
+            <li>시간 안에 도둑을 모두 잡으면 경찰 승리, 한 명이라도 살아남으면 도둑 승리!</li>
+            <li>조작: 방향키 / WASD, 태블릿은 화면 왼쪽을 끌어서 움직여요.</li>
+          </ul>
+        </details>
+      </form>
+    </section>
+
+    <!-- 게임 화면 -->
+    <section id="game-screen" class="screen hidden">
+      <canvas id="game"></canvas>
+
+      <header id="hud">
+        <div id="role-badge" class="badge">대기</div>
+        <div id="timer">--:--</div>
+        <div id="counts"></div>
+      </header>
+
+      <div id="center-msg" class="hidden"></div>
+      <div id="toasts"></div>
+
+      <!-- 대기실 -->
+      <div id="lobby-panel" class="card panel hidden">
+        <h2>대기실 <small id="lobby-count"></small></h2>
+        <p id="lobby-wait">방장이 게임을 시작하길 기다리는 중이에요. 그동안 자유롭게 돌아다녀 보세요!</p>
+        <div id="host-controls" class="hidden">
+          <div class="row">
+            <label>경찰 수
+              <select id="police-select"></select>
+            </label>
+            <label>시간
+              <select id="time-select">
+                <option value="120">2분</option>
+                <option value="180" selected>3분</option>
+                <option value="300">5분</option>
+              </select>
+            </label>
+          </div>
+          <button id="start-btn" class="btn primary">게임 시작</button>
+        </div>
+        <ul id="player-list"></ul>
+      </div>
+
+      <!-- 결과 -->
+      <div id="result-panel" class="card panel hidden">
+        <h2 id="result-title"></h2>
+        <p id="result-reason"></p>
+        <div id="result-stats"></div>
+        <div id="result-host" class="row hidden">
+          <button id="again-btn" class="btn primary">한 판 더</button>
+          <button id="lobby-btn" class="btn">대기실로</button>
+        </div>
+        <p id="result-wait" class="muted">방장이 다음 판을 시작할 때까지 기다려요.</p>
+      </div>
+
+      <div id="net-info"></div>
+      <div id="conn-banner" class="hidden">와이파이 연결이 불안정해요. 다시 연결하는 중…</div>
+    </section>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
