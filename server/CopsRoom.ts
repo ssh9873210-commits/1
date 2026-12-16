@@ -20,14 +20,12 @@ type Spot = { x: number; y: number };
 
 const JAIL_SPOTS = findTiles("J");
 const POLICE_SPOTS = findTiles("P");
-const PLAZA_SPOTS = findTiles(",").filter(
-  (p) => p.x > 20 * TILE && p.x < 36 * TILE && p.y > 12 * TILE && p.y < 26 * TILE,
-);
+const PLAZA_SPOTS = findTiles(":"); // 감옥 둘레 광장
 const JAIL_CENTER = {
   x: JAIL_SPOTS.reduce((s, p) => s + p.x, 0) / JAIL_SPOTS.length,
   y: JAIL_SPOTS.reduce((s, p) => s + p.y, 0) / JAIL_SPOTS.length,
 };
-const THIEF_SPOTS = findTiles(".,").filter(
+const THIEF_SPOTS = findTiles(".,f").filter(
   (p) => Math.hypot(p.x - JAIL_CENTER.x, p.y - JAIL_CENTER.y) > 12 * TILE,
 );
 
@@ -68,6 +66,7 @@ export class CopsRoom extends Room<{ state: GameState }> {
 
   private lastMoveAt = new Map<string, number>();
   private protectedUntil = new Map<string, number>();
+  private lastEmoteAt = new Map<string, number>();
   private phaseEndsAt = 0;
   private joinCount = 0;
 
@@ -92,6 +91,16 @@ export class CopsRoom extends Room<{ state: GameState }> {
       if (this.state.phase !== "lobby" && this.state.phase !== "ended") return;
       const error = this.startRound();
       if (error) client.send("notice", { text: error });
+    });
+
+    // 감정표현(경례/손 흔들기): 2초에 한 번까지만
+    this.onMessage("emote", (client) => {
+      const now = Date.now();
+      if (now - (this.lastEmoteAt.get(client.sessionId) ?? 0) < 2000) return;
+      const player = this.state.players.get(client.sessionId);
+      if (!player || player.jailed) return;
+      this.lastEmoteAt.set(client.sessionId, now);
+      this.broadcast("emote", { id: client.sessionId });
     });
 
     this.onMessage("toLobby", (client) => {
@@ -135,6 +144,7 @@ export class CopsRoom extends Room<{ state: GameState }> {
     this.state.players.delete(client.sessionId);
     this.lastMoveAt.delete(client.sessionId);
     this.protectedUntil.delete(client.sessionId);
+    this.lastEmoteAt.delete(client.sessionId);
     if (this.state.hostId === client.sessionId) {
       // 방장이 나가면 남은 사람 중 한 명이 방장이 돼요
       this.state.hostId = this.state.players.keys().next().value ?? "";
@@ -264,6 +274,7 @@ export class CopsRoom extends Room<{ state: GameState }> {
       for (const thief of freeThieves) {
         if (thief.jailed || thief.protected) continue;
         if (Math.hypot(cop.x - thief.x, cop.y - thief.y) <= CATCH_DISTANCE) {
+          const caughtAt = { x: thief.x, y: thief.y };
           const spot = jitter(pick(JAIL_SPOTS));
           thief.jailed = true;
           thief.x = Math.round(spot.x);
@@ -271,7 +282,7 @@ export class CopsRoom extends Room<{ state: GameState }> {
           thief.tp++;
           cop.catches++;
           jailedCount++;
-          this.broadcast("event", { type: "catch", by: cop.name, who: thief.name });
+          this.broadcast("event", { type: "catch", by: cop.name, who: thief.name, ...caughtAt });
         }
       }
     }
@@ -293,7 +304,7 @@ export class CopsRoom extends Room<{ state: GameState }> {
           freed++;
         });
         rescuer.rescues++;
-        this.broadcast("event", { type: "rescue", by: rescuer.name, count: freed });
+        this.broadcast("event", { type: "rescue", by: rescuer.name, count: freed, x: rescuer.x, y: rescuer.y });
       }
     }
 

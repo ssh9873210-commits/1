@@ -11,7 +11,8 @@ import {
   type Phase,
   type Role,
 } from "../shared/game";
-import { buildMapCanvas, drawPlayer } from "./render";
+import { buildMapCanvas, drawBursts, drawPadGlow, drawPlayer, type Burst } from "./render";
+import { loadSprites, type Anim, type Facing } from "./sprites";
 import { drawJoystick, readDirection, setupInput } from "./input";
 
 type PlayerState = {
@@ -83,6 +84,39 @@ $("join-form").addEventListener("submit", async (e) => {
 const canvas = $<HTMLCanvasElement>("game");
 const ctx = canvas.getContext("2d")!;
 const mapCanvas = buildMapCanvas();
+loadSprites().catch((err) => console.warn("스프라이트를 불러오지 못했어요", err));
+
+// 캐릭터마다 바라보는 방향, 걷는 중인지, 감정표현 시간 등을 기억해요
+type AnimState = {
+  facing: Facing;
+  movedAt: number;
+  lastX: number;
+  lastY: number;
+  emoteUntil: number;
+  caughtUntil: number;
+  wasJailed: boolean;
+};
+const anims = new Map<string, AnimState>();
+const bursts: Burst[] = [];
+
+function animOf(id: string, x: number, y: number): AnimState {
+  let a = anims.get(id);
+  if (!a) anims.set(id, (a = { facing: "down", movedAt: 0, lastX: x, lastY: y, emoteUntil: 0, caughtUntil: 0, wasJailed: false }));
+  return a;
+}
+
+function facingFrom(dx: number, dy: number, current: Facing): Facing {
+  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return current;
+  if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? "left" : "right";
+  return dy < 0 ? "up" : "down";
+}
+
+function currentAnim(a: AnimState, jailed: boolean, now: number): Anim {
+  if (now < a.caughtUntil) return "caught";
+  if (jailed) return "jailed";
+  if (now < a.emoteUntil) return "emote";
+  return now - a.movedAt < 140 ? "walk" : "idle";
+}
 
 const me = { x: 0, y: 0, ready: false, tp: -1, sentX: 0, sentY: 0, lastSend: 0, jailed: false };
 const smooth = new Map<string, { x: number; y: number }>();
@@ -109,9 +143,25 @@ function startGame(r: Room<any, GameState>) {
   setupInput(canvas);
   setupUi(r);
 
-  r.onMessage("event", (ev: { type: string; by: string; who?: string; count?: number }) => {
-    if (ev.type === "catch") toast(`🚨 ${ev.by} 경찰이 ${ev.who}을(를) 잡았어요!`);
-    if (ev.type === "rescue") toast(`🔓 ${ev.by}이(가) ${ev.count}명을 구출했어요!`, "good");
+  r.onMessage("event", (ev: { type: string; by: string; who?: string; count?: number; x?: number; y?: number }) => {
+    const now = performance.now();
+    if (ev.type === "catch") {
+      toast(`🚨 ${ev.by} 경찰이 ${ev.who}을(를) 잡았어요!`);
+      if (ev.x !== undefined && ev.y !== undefined) bursts.push({ x: ev.x, y: ev.y, text: "잡았다!", color: "#ff5a5a", born: now });
+    }
+    if (ev.type === "rescue") {
+      toast(`🔓 ${ev.by}이(가) ${ev.count}명을 구출했어요!`, "good");
+      if (ev.x !== undefined && ev.y !== undefined) bursts.push({ x: ev.x, y: ev.y, text: "구출!", color: "#ffd633", born: now });
+    }
+  });
+  r.onMessage("emote", (ev: { id: string }) => {
+    const p = r.state.players.get(ev.id);
+    if (p) animOf(ev.id, p.x, p.y).emoteUntil = performance.now() + 1500;
+  });
+  const emote = () => r.send("emote");
+  $("emote-btn").addEventListener("click", emote);
+  window.addEventListener("keydown", (e) => {
+    if (e.key.toLowerCase() === "e" && !(e.target instanceof HTMLInputElement)) emote();
   });
   r.onMessage("notice", (msg: { text: string }) => toast(msg.text, "big"));
 
@@ -185,12 +235,24 @@ function update(r: Room<any, GameState>, dt: number, now: number) {
   me.jailed = mine.jailed;
 
   // 내 캐릭터는 서버를 기다리지 않고 바로 움직여요 (렉이 있어도 조작감 유지)
+  const myAnim = animOf(r.sessionId, me.x, me.y);
   const frozen = state.phase === "countdown" && mine.role === "police";
-  if (!frozen) {
+  if (!frozen && !mine.jailed) {
     const { dx, dy } = readDirection();
     if (dx || dy) {
       const speed = speedOf(mine.role);
       const next = moveWithCollision(me.x, me.y, dx * speed * dt, dy * speed * dt);
+      myAnim.facing = facingFrom(dx, dy, myAnim.facing);
+      if (next.x !== me.x || next.y !== me.y) myAnim.movedAt = now;
+      me.x = next.x;
+      me.y = next.y;
+    }
+  } else if (mine.jailed) {
+    // 감옥 안에서도 조금은 움직일 수 있어요
+    const { dx, dy } = readDirection();
+    if (dx || dy) {
+      const next = moveWithCollision(me.x, me.y, dx * 80 * dt, dy * 80 * dt);
+      myAnim.facing = facingFrom(dx, dy, myAnim.facing);
       me.x = next.x;
       me.y = next.y;
     }
@@ -209,6 +271,17 @@ function update(r: Room<any, GameState>, dt: number, now: number) {
     if (id === r.sessionId) continue;
     let s = smooth.get(id);
     if (!s) smooth.set(id, (s = { x: p.x, y: p.y }));
+    const a = animOf(id, p.x, p.y);
+    const mdx = p.x - a.lastX;
+    const mdy = p.y - a.lastY;
+    if (mdx || mdy) {
+      if (Math.hypot(mdx, mdy) < 60) {
+        a.facing = facingFrom(mdx, mdy, a.facing);
+        a.movedAt = now;
+      }
+      a.lastX = p.x;
+      a.lastY = p.y;
+    }
     if (Math.hypot(p.x - s.x, p.y - s.y) > 160) {
       s.x = p.x; // 순간이동(감옥, 구출)은 바로 옮겨요
       s.y = p.y;
@@ -218,6 +291,14 @@ function update(r: Room<any, GameState>, dt: number, now: number) {
     }
   }
   for (const id of smooth.keys()) if (!state.players.has(id)) smooth.delete(id);
+  for (const id of anims.keys()) if (!state.players.has(id)) anims.delete(id);
+
+  // 잡힌 순간 잠깐 놀란 모습
+  for (const [id, p] of state.players) {
+    const a = animOf(id, p.x, p.y);
+    if (p.jailed && !a.wasJailed) a.caughtUntil = now + 700;
+    a.wasJailed = p.jailed;
+  }
 }
 
 function draw(r: Room<any, GameState>, now: number) {
@@ -239,6 +320,9 @@ function draw(r: Room<any, GameState>, now: number) {
   ctx.scale(zoom, zoom);
   ctx.translate(-camX, -camY);
   ctx.drawImage(mapCanvas, 0, 0);
+  let anyJailed = false;
+  for (const p of state.players?.values() ?? []) if (p.jailed) anyJailed = true;
+  drawPadGlow(ctx, now, anyJailed && state.phase === "playing");
 
   const inGame = state.phase !== "lobby";
   const list: Parameters<typeof drawPlayer>[1][] = [];
@@ -248,10 +332,15 @@ function draw(r: Room<any, GameState>, now: number) {
     if (inGame && p.role === "none" && !isMe) continue;
     const pos = isMe ? me : smooth.get(id) ?? p;
     if (pos.x < camX - 60 || pos.x > camX + vw + 60 || pos.y < camY - 60 || pos.y > camY + vh + 60) continue;
-    list.push({ x: pos.x, y: pos.y, name: p.name, role: p.role, jailed: p.jailed, protected: p.protected, connected: p.connected, isMe });
+    const a = animOf(id, p.x, p.y);
+    list.push({
+      x: pos.x, y: pos.y, name: p.name, role: p.role, jailed: p.jailed, protected: p.protected, connected: p.connected, isMe,
+      anim: currentAnim(a, p.jailed, now), facing: a.facing, animTime: now / 1000,
+    });
   }
   list.sort((a, b) => a.y - b.y);
   for (const p of list) drawPlayer(ctx, p, now);
+  drawBursts(ctx, bursts, now);
   ctx.restore();
 
   drawJoystick(ctx);

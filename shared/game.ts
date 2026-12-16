@@ -20,7 +20,7 @@ export const MAX_PLAYERS = 40;
 export type Role = "none" | "police" | "thief";
 export type Phase = "lobby" | "countdown" | "playing" | "ended";
 
-const SOLID = new Set(["#", "T", "F"]);
+const SOLID = new Set(["#", "T", "F", "X", "B", "W"]);
 
 export function tileAt(tx: number, ty: number): string {
   if (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H) return "#";
