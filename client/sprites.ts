@@ -3,9 +3,7 @@
 // 프레임 번호 = 줄 * 7 + 칸 (왼쪽 위부터 0번)
 //   0~4   아래로 걷기      5~9   왼쪽으로 걷기
 //   10~14 오른쪽으로 걷기  15~19 위로 걷기
-//   20~27 정면 대기 동작   32 오른쪽 보고 서기   33 뒤돌아 서기
-//   35~37 경례/손짓 (감정표현)
-//   38    놀람 (잡힌 순간)  39~40 풀이 죽은 모습 (감옥 안)
+// 기본 동작(걷기, 서 있기)만 써요. 서 있을 때는 각 방향 걷기의 첫 장면으로 멈춰 있어요.
 import { PLAYER_RADIUS } from "../shared/game";
 
 export const CELL_W = 48;
@@ -14,12 +12,9 @@ const COLS = 7;
 const FRAMES = 42;
 
 export type Facing = "down" | "left" | "right" | "up";
-export type Anim = "walk" | "idle" | "emote" | "caught" | "jailed";
+export type Anim = "walk" | "idle";
 
 const WALK_START: Record<Facing, number> = { down: 0, left: 5, right: 10, up: 15 };
-const IDLE_DOWN = [20, 21, 22, 23, 24, 25, 26, 27];
-const EMOTE = [35, 36, 37, 36];
-const JAILED = [39, 39, 40, 40];
 
 /** 화면에 그릴 크기 (원본 64px 높이 → 약 50px) */
 export const SPRITE_SCALE = 0.78;
@@ -125,22 +120,8 @@ export function spritesReady(): boolean {
 
 /** 상태에 맞는 프레임 번호와 좌우 뒤집기 여부 */
 export function pickFrame(anim: Anim, facing: Facing, t: number): { frame: number; flip: boolean } {
-  switch (anim) {
-    case "walk":
-      return { frame: WALK_START[facing] + (Math.floor(t * 10) % 5), flip: false };
-    case "emote":
-      return { frame: EMOTE[Math.floor(t * 6) % EMOTE.length], flip: false };
-    case "caught":
-      return { frame: 38, flip: false };
-    case "jailed":
-      return { frame: JAILED[Math.floor(t * 1.2) % JAILED.length], flip: false };
-    case "idle":
-    default:
-      if (facing === "up") return { frame: 33, flip: false };
-      if (facing === "right") return { frame: 32, flip: false };
-      if (facing === "left") return { frame: 32, flip: true };
-      return { frame: IDLE_DOWN[Math.floor(t * 5) % IDLE_DOWN.length], flip: false };
-  }
+  if (anim === "walk") return { frame: WALK_START[facing] + (Math.floor(t * 10) % 5), flip: false };
+  return { frame: WALK_START[facing], flip: false }; // 가만히 있으면 멈춤
 }
 
 /** (x, y) = 충돌 원 중심. 발이 그 약간 아래에 닿도록 그려요. 머리 꼭대기 y를 돌려줘요. */

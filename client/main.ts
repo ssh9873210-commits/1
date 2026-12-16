@@ -92,16 +92,13 @@ type AnimState = {
   movedAt: number;
   lastX: number;
   lastY: number;
-  emoteUntil: number;
-  caughtUntil: number;
-  wasJailed: boolean;
 };
 const anims = new Map<string, AnimState>();
 const bursts: Burst[] = [];
 
 function animOf(id: string, x: number, y: number): AnimState {
   let a = anims.get(id);
-  if (!a) anims.set(id, (a = { facing: "down", movedAt: 0, lastX: x, lastY: y, emoteUntil: 0, caughtUntil: 0, wasJailed: false }));
+  if (!a) anims.set(id, (a = { facing: "down", movedAt: 0, lastX: x, lastY: y }));
   return a;
 }
 
@@ -111,10 +108,7 @@ function facingFrom(dx: number, dy: number, current: Facing): Facing {
   return dy < 0 ? "up" : "down";
 }
 
-function currentAnim(a: AnimState, jailed: boolean, now: number): Anim {
-  if (now < a.caughtUntil) return "caught";
-  if (jailed) return "jailed";
-  if (now < a.emoteUntil) return "emote";
+function currentAnim(a: AnimState, now: number): Anim {
   return now - a.movedAt < 140 ? "walk" : "idle";
 }
 
@@ -154,15 +148,7 @@ function startGame(r: Room<any, GameState>) {
       if (ev.x !== undefined && ev.y !== undefined) bursts.push({ x: ev.x, y: ev.y, text: "구출!", color: "#ffd633", born: now });
     }
   });
-  r.onMessage("emote", (ev: { id: string }) => {
-    const p = r.state.players.get(ev.id);
-    if (p) animOf(ev.id, p.x, p.y).emoteUntil = performance.now() + 1500;
-  });
-  const emote = () => r.send("emote");
-  $("emote-btn").addEventListener("click", emote);
-  window.addEventListener("keydown", (e) => {
-    if (e.key.toLowerCase() === "e" && !(e.target instanceof HTMLInputElement)) emote();
-  });
+
   r.onMessage("notice", (msg: { text: string }) => toast(msg.text, "big"));
 
   // 와이파이가 끊기면 SDK가 자동으로 다시 연결을 시도해요
@@ -253,6 +239,7 @@ function update(r: Room<any, GameState>, dt: number, now: number) {
     if (dx || dy) {
       const next = moveWithCollision(me.x, me.y, dx * 80 * dt, dy * 80 * dt);
       myAnim.facing = facingFrom(dx, dy, myAnim.facing);
+      if (next.x !== me.x || next.y !== me.y) myAnim.movedAt = now;
       me.x = next.x;
       me.y = next.y;
     }
@@ -293,12 +280,6 @@ function update(r: Room<any, GameState>, dt: number, now: number) {
   for (const id of smooth.keys()) if (!state.players.has(id)) smooth.delete(id);
   for (const id of anims.keys()) if (!state.players.has(id)) anims.delete(id);
 
-  // 잡힌 순간 잠깐 놀란 모습
-  for (const [id, p] of state.players) {
-    const a = animOf(id, p.x, p.y);
-    if (p.jailed && !a.wasJailed) a.caughtUntil = now + 700;
-    a.wasJailed = p.jailed;
-  }
 }
 
 function draw(r: Room<any, GameState>, now: number) {
@@ -335,7 +316,7 @@ function draw(r: Room<any, GameState>, now: number) {
     const a = animOf(id, p.x, p.y);
     list.push({
       x: pos.x, y: pos.y, name: p.name, role: p.role, jailed: p.jailed, protected: p.protected, connected: p.connected, isMe,
-      anim: currentAnim(a, p.jailed, now), facing: a.facing, animTime: now / 1000,
+      anim: currentAnim(a, now), facing: a.facing, animTime: now / 1000,
     });
   }
   list.sort((a, b) => a.y - b.y);

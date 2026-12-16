@@ -66,7 +66,6 @@ export class CopsRoom extends Room<{ state: GameState }> {
 
   private lastMoveAt = new Map<string, number>();
   private protectedUntil = new Map<string, number>();
-  private lastEmoteAt = new Map<string, number>();
   private phaseEndsAt = 0;
   private joinCount = 0;
 
@@ -91,16 +90,6 @@ export class CopsRoom extends Room<{ state: GameState }> {
       if (this.state.phase !== "lobby" && this.state.phase !== "ended") return;
       const error = this.startRound();
       if (error) client.send("notice", { text: error });
-    });
-
-    // 감정표현(경례/손 흔들기): 2초에 한 번까지만
-    this.onMessage("emote", (client) => {
-      const now = Date.now();
-      if (now - (this.lastEmoteAt.get(client.sessionId) ?? 0) < 2000) return;
-      const player = this.state.players.get(client.sessionId);
-      if (!player || player.jailed) return;
-      this.lastEmoteAt.set(client.sessionId, now);
-      this.broadcast("emote", { id: client.sessionId });
     });
 
     this.onMessage("toLobby", (client) => {
@@ -144,7 +133,6 @@ export class CopsRoom extends Room<{ state: GameState }> {
     this.state.players.delete(client.sessionId);
     this.lastMoveAt.delete(client.sessionId);
     this.protectedUntil.delete(client.sessionId);
-    this.lastEmoteAt.delete(client.sessionId);
     if (this.state.hostId === client.sessionId) {
       // 방장이 나가면 남은 사람 중 한 명이 방장이 돼요
       this.state.hostId = this.state.players.keys().next().value ?? "";
