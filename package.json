@@ -9,7 +9,9 @@
     "build": "vite build",
     "start": "tsx server/index.ts",
     "bots": "tsx scripts/bots.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "zep:build": "tsx scripts/build-zep.ts",
+    "zep:test": "tsx scripts/zep-sim.ts"
   },
   "repository": {
     "type": "git",
@@ -30,6 +32,7 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "concurrently": "^10.1.0",
+    "fflate": "^0.8.4",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vite": "^8.4.4"

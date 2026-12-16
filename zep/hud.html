@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  #bar {
+    margin: 6px auto 0; width: max-content; display: flex; gap: 10px; align-items: center;
+    background: rgba(20, 24, 44, .82); color: #fff; padding: 8px 16px; border-radius: 999px;
+    font-weight: 700; font-size: 15px; white-space: nowrap;
+  }
+  .badge { padding: 3px 12px; border-radius: 999px; background: #5a6178; }
+  .badge.경찰 { background: #2f6fe4; }
+  .badge.도둑 { background: #f0812a; }
+  .badge.감옥 { background: #7a7f8f; }
+  #time { font-size: 20px; min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
+  #time.urgent { color: #ff6b6b; }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <span id="role" class="badge">대기</span>
+    <span id="time">대기실</span>
+    <span id="counts"></span>
+  </div>
+  <script>
+    window.addEventListener("message", function (e) {
+      var d = e.data;
+      if (!d || d.role === undefined) return;
+      var role = document.getElementById("role");
+      role.textContent = d.role;
+      role.className = "badge " + d.role;
+      var time = document.getElementById("time");
+      time.textContent = d.time;
+      time.className = d.urgent ? "urgent" : "";
+      document.getElementById("counts").textContent = d.lobby
+        ? d.total + "명 접속"
+        : "👮 " + d.police + "  🏃 " + d.free + "/" + d.thieves + "  🔒 " + d.jailed;
+    });
+  </script>
+</body>
+</html>
