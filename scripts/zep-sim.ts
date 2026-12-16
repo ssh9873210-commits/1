@@ -586,4 +586,29 @@ function playRound(zep: Zep, label: string, inJail: (p: Player) => boolean, pads
   assert(zep.players.every((p) => !p.hidden && p.tag.item === null && p.moveSpeed === 90), "!종료 하면 아이템 효과 모두 해제");
 }
 
+// ================================================================== 4) 준비된 도시 맵 (100x100, zep/maps/city-100.txt)
+{
+  console.log("\n— 준비된 도시 맵 (100x100) —");
+  const CITY = readFileSync("zep/maps/city-100.txt", "utf8").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("//"));
+  const at = (x: number, y: number) => CITY[y][x];
+  const zep = new Zep({ width: 100, height: 100, walls: new Set(), locations: [] });
+  zep.fire("init");
+  const wallCount = CITY.join("").split("").filter((c) => c === "#").length;
+  assert(zep.putEffects === wallCount, `벽 자동 설치 (${wallCount}칸)`);
+  zep.fire("start");
+  assert(zep.chat("준비 완료 (준비된 맵 city-100, 통행금지 길목").length === 1, `준비된 맵으로 인식: ${zep.chat("준비 완료")[0]}`);
+  zep.join(new Player(zep, "t", "선생님", 3001, 0, 0));
+  for (let i = 0; i < 32; i++) zep.join(new Player(zep, `s${i}`, `학생${i + 1}`, 0, 0, 0));
+  assert(zep.players.every((p) => at(p.tileX, p.tileY) === "L"), "입장하면 공원(대기실)에서 시작");
+  const pads: { x: number; y: number }[] = [];
+  CITY.forEach((r, y) => [...r].forEach((c, x) => c === "R" && pads.push({ x, y })));
+  playRound(zep, "도시 맵", (p) => at(p.tileX, p.tileY) === "J", pads);
+
+  // 선생님이 지정영역을 직접 칠한 경우에도 벽은 깔려요
+  const custom = new Zep({ width: 100, height: 100, walls: new Set(), locations: [{ name: "감옥", x: 44, y: 44, width: 12, height: 7 }, { name: "구출", x: 49, y: 55, width: 2, height: 1 }, { name: "경찰출발", x: 5, y: 18, width: 4, height: 4 }] });
+  custom.fire("init");
+  custom.fire("start");
+  assert(custom.putEffects === wallCount && custom.chat("직접 만든 맵 + city-100 벽").length === 1, "지정영역을 칠해도 도시 맵 벽은 자동으로 깔림");
+}
+
 console.log("\n모든 시험을 통과했어요.");

@@ -34,6 +34,25 @@ const LOC = {
 const MAP_ROWS = /*__MAP_ROWS__*/ [];
 const SOLID = "#TFXBW";
 
+// ---------------------------------------------------------------- 준비된 맵 (zep/maps/*.txt, 빌드할 때 채워져요)
+// 맵 크기가 같으면 벽('#')을 자동으로 깔고, 지정영역이 없을 때는 글자로 표시된 영역을 써요.
+//   # 통과 불가  J 감옥 안  R 구출  P 경찰출발  T 도둑출발  L 대기실  C 통행금지 길목
+const PRESETS = /*__PRESETS__*/ [];
+const AUTO_WALLS = true; // false로 바꾸면 준비된 맵의 벽을 깔지 않아요 (맵 에디터에서 직접 칠한 경우)
+let preset = null;
+const presetWall = {};
+
+function presetTiles(chars) {
+  const out = [];
+  if (!preset) return out;
+  for (let y = 0; y < preset.rows.length; y++) {
+    for (let x = 0; x < preset.rows[y].length; x++) {
+      if (chars.indexOf(preset.rows[y][x]) >= 0) out.push({ x: x, y: y });
+    }
+  }
+  return out;
+}
+
 function findTiles(chars) {
   const out = [];
   for (let y = 0; y < MAP_ROWS.length; y++) {
@@ -73,6 +92,7 @@ function locationTiles(names) {
 function isBlocked(x, y) {
   if (x < 0 || y < 0 || x >= Map.width || y >= Map.height) return true;
   // 1 = 벽 레이어, 2 = 타일 효과 레이어 (1 = 통과 불가)
+  if (presetWall[x + "," + y]) return true;
   return Map.getTile(1, x, y) !== -1 || Map.getTile(2, x, y) === 1;
 }
 
@@ -89,6 +109,17 @@ function centerOf(list) {
 function setupMap() {
   const hasCustom = locationTiles(LOC.jail).length > 0;
   const builtinFits = MAP_ROWS.length > 0 && Map.width === MAP_ROWS[0].length && Map.height === MAP_ROWS.length;
+  preset = null;
+  for (const m of PRESETS) {
+    if (m.rows.length === Map.height && m.rows[0].length === Map.width) preset = m;
+  }
+  if (preset && !builtinFits && AUTO_WALLS) {
+    // 준비된 맵의 벽 자동 설치 (지정영역을 직접 칠한 경우에도)
+    for (const t of presetTiles("#")) {
+      Map.putTileEffect(t.x, t.y, 1); // 1 = 통과 불가
+      presetWall[key(t.x, t.y)] = true;
+    }
+  }
 
   if (hasCustom) {
     mapMode = "custom";
@@ -98,6 +129,17 @@ function setupMap() {
     spots.thief = locationTiles(LOC.thief);
     spots.release = locationTiles(LOC.release);
     spots.lobby = locationTiles(LOC.lobby);
+    // 지정영역이 빠진 선택 항목은 준비된 맵의 글자로 채워요
+    if (!spots.thief.length) spots.thief = presetTiles("T");
+    if (!spots.lobby.length) spots.lobby = presetTiles("L");
+  } else if (preset && !builtinFits) {
+    mapMode = "preset";
+    spots.jail = presetTiles("J");
+    spots.pad = presetTiles("R");
+    spots.police = presetTiles("P");
+    spots.thief = presetTiles("T");
+    spots.lobby = presetTiles("L");
+    spots.release = [];
   } else if (builtinFits) {
     mapMode = "builtin";
     // 기본 맵 그림대로 '통과 불가' 타일 자동 설치
@@ -123,7 +165,7 @@ function setupMap() {
   for (const t of spots.jail) jailKeys[key(t.x, t.y)] = true;
   for (const t of spots.pad) padKeys[key(t.x, t.y)] = true;
 
-  if (mapMode === "custom") {
+  if (mapMode === "custom" || mapMode === "preset") {
     const jc = centerOf(spots.jail);
     const far = Math.max(6, Math.floor((Map.width + Map.height) / 6));
     if (!spots.thief.length) {
@@ -175,6 +217,31 @@ function setupGates() {
         }
         gates.push(gate);
       }
+    }
+    return;
+  }
+  // 준비된 맵에 C로 표시한 길목: 이어진 C 묶음 하나가 문 하나
+  const cTiles = mapMode === "preset" || mapMode === "custom" ? presetTiles("C") : [];
+  if (cTiles.length) {
+    const left = {};
+    for (const t of cTiles) left[key(t.x, t.y)] = t;
+    for (const t of cTiles) {
+      if (!left[key(t.x, t.y)]) continue;
+      const gate = [];
+      const stack = [t];
+      delete left[key(t.x, t.y)];
+      while (stack.length) {
+        const c = stack.pop();
+        gate.push(c);
+        for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const k = key(c.x + d[0], c.y + d[1]);
+          if (left[k]) {
+            stack.push(left[k]);
+            delete left[k];
+          }
+        }
+      }
+      gates.push(gate);
     }
     return;
   }
@@ -1213,7 +1280,7 @@ App.onInit.Add(function () {
 App.onStart.Add(function () {
   const problem = mapProblems();
   if (problem) App.sayToAll("⚠️ 경찰과 도둑: " + problem, 0xff7070);
-  else App.sayToAll("✅ 경찰과 도둑 준비 완료 (" + (mapMode === "builtin" ? "기본 맵" : "직접 만든 맵") + ", 통행금지 길목 " + gates.length + "곳)", 0x7dff9a);
+  else App.sayToAll("✅ 경찰과 도둑 준비 완료 (" + (mapMode === "builtin" ? "기본 맵" : mapMode === "preset" ? "준비된 맵 " + preset.name : preset ? "직접 만든 맵 + " + preset.name + " 벽" : "직접 만든 맵") + ", 통행금지 길목 " + gates.length + "곳)", 0x7dff9a);
 });
 
 App.onJoinPlayer.Add(function (p) {
