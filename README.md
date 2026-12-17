@@ -230,7 +230,7 @@ scripts/bots.ts    부하 테스트용 봇
 - 벽/영역은 `zep/maps/city-100.txt`예요. 한 글자가 한 칸이고 `#` 통과 불가, `.` 길, `J` 감옥 안, `R` 구출 발판, `P` 경찰출발, `T` 도둑출발, `L` 대기실, `C` 통행금지 길목이에요. 메모장으로 고치고 `npm run zep:build`를 다시 하면 돼요.
 - 그림 색으로 자동으로 만든 **초안**이라 틀린 칸이 있을 수 있어요. 실제로 걸어 보며 막혀야 할 곳이 뚫려 있으면 맵 에디터에서 '통과 불가'를 더 칠하면 돼요 (앱이 까는 벽과 함께 적용돼요).
 - 지정영역(`감옥`, `구출`, `경찰출발` 등)을 직접 칠하면 그쪽이 우선이에요. 벽은 그래도 자동으로 깔려요. 벽을 전부 직접 칠하고 싶으면 `zep/main.src.js`의 `AUTO_WALLS`를 `false`로 바꾸세요.
-- 원본 그림(1024px, 오른쪽 아래 별 표시를 지운 것)은 `zep/maps/city-100-source.png`예요. 벽 초안을 다시 만들 때: `python3 scripts/city-mask.py zep/maps/city-100-source.png zep/maps/city-100.txt` (numpy, Pillow 필요). 크기가 맞는 다른 맵도 `zep/maps/`에 넣으면 같은 방식으로 동작해요.
+- 원본 그림(2000px, 오른쪽 아래 별 표시를 지운 것)은 `zep/maps/city-100-source.png`예요. 지금 벽 데이터는 예전 1024px 그림으로 만들고 확인한 것이라, 다시 만들면 몇 칸 달라질 수 있어요. 벽 초안을 다시 만들 때: `python3 scripts/city-mask.py zep/maps/city-100-source.png zep/maps/city-100.txt` (numpy, Pillow 필요). 크기가 맞는 다른 맵도 `zep/maps/`에 넣으면 같은 방식으로 동작해요.
 
 ## 알아 둘 점
 
