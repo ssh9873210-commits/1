@@ -48,5 +48,8 @@ console.log(`맵 배경 이미지: ${OUT}/map-background.png (${MAP_ROWS[0].leng
 for (const p of presets) {
   const bg = ["png", "jpg"].map((ext) => `${p.name}-background.${ext}`).find((f) => existsSync(`zep/maps/${f}`));
   if (bg) copyFileSync(`zep/maps/${bg}`, `${OUT}/${bg}`);
-  console.log(`준비된 맵: ${p.name} (${p.rows[0].length}x${p.rows.length}칸)${bg ? `, 배경 ${OUT}/${bg}` : ""}`);
+  const fg = `${p.name}-foreground.png`;
+  const hasFg = existsSync(`zep/maps/${fg}`);
+  if (hasFg) copyFileSync(`zep/maps/${fg}`, `${OUT}/${fg}`);
+  console.log(`준비된 맵: ${p.name} (${p.rows[0].length}x${p.rows.length}칸)${bg ? `, 배경 ${OUT}/${bg}` : ""}${hasFg ? `, 앞 화면 ${OUT}/${fg}` : ""}`);
 }
