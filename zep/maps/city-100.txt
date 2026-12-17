@@ -87,9 +87,9 @@
 #..TTT#T#####TTT######T..LLLLLLLLLLLLLLLLLLLLL........########TTT#############TT#########T##########
 ##.TTT#######TT#######T...............................#.T#TTT#T##############TTT########TTTT########
 ##.TTT###T###TT######TT.................................TTTTTTTTTTTTTTTT#TTT#TTT#########TT###T#####
-####TTTTTTTTTTTTTT####T.................................TTTTTTTTTTTTTTTTTTTTTTTTTTT#####TTTTTTT#####
-####TTTTT###TTTTT#######.########.###...##.###..........TTTTTTTTTTTTTTTTTTTTTTTTTTT#####TTTTTTT#.#.#
-####TT##T####TT##################..###..######..........TTTTTTTTTTTTTTTTTTTT#####TT####TTTTTTTTT...#
+####TTTTTTTTTTTTTT####T.................................TTTTTTTTTTTTTTTTTTTTTTTTTTT######TTTTTT#####
+####TTTTT###TTTTT#######.########.###...##.###..........TTTTTTTTTTTTTTTTTTTTTTTTTTT######TTTTTT#.#.#
+####TT##T####TT##################..###..######..........TTTTTTTTTTTTTTTTTTTT#####TT######TTTTTTT...#
 ####TT#######TT###################.###..######........#.TTTT#TTTTTTTTTTTTTTT#####TTTTTTTTTTTTTTT#...
 ####TTT######TT########################.######........###TT##TTTTT##TTTTTTTT#####TTT######TT########
 ###TTTT######TT#######################..#######......###TTTTTTTTTT####TTT########TTT######TTTTTT..##
